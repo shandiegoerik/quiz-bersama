@@ -3,6 +3,17 @@ const AVATARS = ['🐼','🦊','🐸','🐵','🦁','🐯','🐰','🐨','🦄',
 const QUESTION_MS = 15000;
 const BOARD_MS = 5000;
 const PEER_PREFIX = 'erik-kuis-';
+const ICE_CONFIG = {
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+    ]
+  }
+};
 const MAX_PLAYERS = 20;
 
 const $ = id => document.getElementById(id);
@@ -186,7 +197,7 @@ function createRoom() {
     players: [{ id: myId, name: cleanName($('name').value), avatar: selectedAvatar, score: 0, lastGain: 0, answered: false, connected: true, conn: null }],
     phase: 'lobby', qIndex: 0, questions: [], answers: new Map(), endsAt: null, timer: null
   };
-  peer = new Peer(PEER_PREFIX + roomCode);
+  peer = new Peer(PEER_PREFIX + roomCode, ICE_CONFIG);
   peer.on('open', () => { showErr(''); enterGame(); broadcast(); });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
   peer.on('error', err => {
@@ -247,11 +258,13 @@ function joinRoom() {
     attempts += 1;
     showErr('Menghubungkan ke room ' + roomCode + '… (percobaan ' + attempts + ')');
     if (peer) { try { peer.destroy(); } catch (e) {} }
-    peer = new Peer();
+    peer = new Peer(undefined, ICE_CONFIG);
+    const attemptTimer = setTimeout(() => { if (!joined) retry(); }, 7000);
     peer.on('open', () => {
       hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
       hostConn.on('open', () => {
         joined = true;
+        clearTimeout(attemptTimer);
         hostConn.send({ type: 'join', name: cleanName($('name').value), avatar: selectedAvatar });
         showErr('');
         enterGame();
