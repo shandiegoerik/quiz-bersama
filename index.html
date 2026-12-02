@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Kuis — Main Bareng Teman</title>
+<meta name="description" content="Game kuis multiplayer: buat room, teman join dari HP/PC masing-masing pakai QR atau kode, jawab barengan, leaderboard otomatis.">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="bank.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎯 Game Kuis</h1>
+  <p class="sub">Buat room, teman join dari HP/PC masing-masing pakai QR atau kode. Jawab barengan, poin maks 110 per soal.</p>
+  <div id="err" class="err"></div>
+
+  <section id="home" class="card">
+    <label for="name">Nama kamu</label>
+    <input id="name" maxlength="20" placeholder="Contoh: Erik">
+    <label>Pilih avatar</label>
+    <div id="avatars" class="avatars"></div>
+
+    <label for="category">Kategori soal (host)</label>
+    <select id="category"></select>
+    <label for="count">Jumlah soal</label>
+    <select id="count">
+      <option value="5">5 soal</option>
+      <option value="10" selected>10 soal</option>
+      <option value="20">20 soal</option>
+    </select>
+
+    <button class="primary" id="btnCreate">Buat Room</button>
+    <button class="ghost" id="btnShowJoin">Gabung Room Teman</button>
+    <div id="joinBox" style="display:none">
+      <label for="joinCode">Kode room</label>
+      <input id="joinCode" class="code" maxlength="4" placeholder="ABCD">
+      <button class="primary" id="btnJoin">Gabung</button>
+    </div>
+    <p class="muted small">Bank soal: <span id="bankInfo"></span>. Host tetap membuka room selama main.</p>
+  </section>
+
+  <section id="game" style="display:none"></section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
