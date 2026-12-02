@@ -188,6 +188,7 @@ function createRoom() {
   };
   peer = new Peer(PEER_PREFIX + roomCode);
   peer.on('open', () => { showErr(''); enterGame(); broadcast(); });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
   peer.on('error', err => {
     if (err.type === 'unavailable-id') { try { peer.destroy(); } catch (e) {} createRoom(); }
     else showErr('Gagal membuat room: ' + err.type + '. Coba lagi.');
@@ -230,26 +231,54 @@ function createRoom() {
 // ---------- Guest ----------
 function joinRoom() {
   if (typeof Peer === 'undefined') { showErr('Koneksi multiplayer gagal dimuat. Cek internet lalu refresh.'); return; }
-  roomCode = $('joinCode').value.trim().toUpperCase();
+  roomCode = $('joinCode').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  $('joinCode').value = roomCode;
   if (roomCode.length !== 4) { showErr('Kode room harus 4 huruf.'); return; }
   isHost = false;
-  peer = new Peer();
-  peer.on('open', () => {
-    hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
-    hostConn.on('open', () => {
-      hostConn.send({ type: 'join', name: cleanName($('name').value), avatar: selectedAvatar });
-      showErr('');
-      enterGame();
+  let attempts = 0;
+  const MAX_ATTEMPTS = 8;
+  let joined = false;
+
+  function failFinal() {
+    showErr('Room tidak ditemukan atau host sudah menutup room. Pastikan host masih membuka lobby dengan kode ' + roomCode + ', lalu coba Gabung lagi.');
+  }
+
+  function attempt() {
+    attempts += 1;
+    showErr('Menghubungkan ke room ' + roomCode + '… (percobaan ' + attempts + ')');
+    if (peer) { try { peer.destroy(); } catch (e) {} }
+    peer = new Peer();
+    peer.on('open', () => {
+      hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+      hostConn.on('open', () => {
+        joined = true;
+        hostConn.send({ type: 'join', name: cleanName($('name').value), avatar: selectedAvatar });
+        showErr('');
+        enterGame();
+      });
+      hostConn.on('data', data => {
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'state') { myId = data.you; state = data.state; render(state); }
+        else if (data.type === 'error') showErr(data.message);
+      });
+      hostConn.on('close', () => { if (joined) showErr('Koneksi ke host terputus. Host mungkin menutup room.'); });
+      hostConn.on('error', () => { if (!joined) retry(); });
     });
-    hostConn.on('data', data => {
-      if (!data || typeof data !== 'object') return;
-      if (data.type === 'state') { myId = data.you; state = data.state; render(state); }
-      else if (data.type === 'error') showErr(data.message);
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+    peer.on('error', err => {
+      if (joined) return;
+      if (err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed') retry();
+      else failFinal();
     });
-    hostConn.on('close', () => showErr('Koneksi ke host terputus. Host mungkin menutup room.'));
-    hostConn.on('error', () => showErr('Gagal terhubung ke room. Cek kode dan pastikan host masih membuka room.'));
-  });
-  peer.on('error', err => showErr('Koneksi gagal: ' + err.type + '. Cek kode room dan internet kamu.'));
+  }
+
+  function retry() {
+    if (joined) return;
+    if (attempts >= MAX_ATTEMPTS) { failFinal(); return; }
+    setTimeout(attempt, 1500);
+  }
+
+  attempt();
 }
 
 function enterGame() {
